@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
+import { Analytics } from '@vercel/analytics/react';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -358,6 +359,7 @@ export default function App() {
 
       {message && <p className="message">{message}</p>}
       <footer>LootLedger · Your Game Economy</footer>
+      <Analytics />
     </main>
   );
 }
