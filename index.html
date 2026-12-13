@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>LootLedger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#eef4ff;font-family:Arial,sans-serif;padding:20px}main{max-width:750px;margin:auto}.brand{font-size:27px;font-weight:900;margin:15px 0 5px}.brand span{color:#4ade80}.sub{color:#91a2ba;font-size:13px;margin-bottom:24px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.card,.panel{background:#152238;border:1px solid #293a52;border-radius:15px;padding:16px}.card small{color:#91a2ba}.number{font-size:clamp(15px,4vw,23px);font-weight:bold;margin-top:10px;overflow-wrap:anywhere}.green{color:#4ade80}.red{color:#fb7185}.panel{margin-top:15px}h3{font-size:16px;margin:0 0 15px}label{display:block;color:#91a2ba;font-size:12px;margin:10px 0 6px}input,select{width:100%;padding:12px;background:#0b1729;color:white;border:1px solid #34465f;border-radius:9px;font-size:14px}button{padding:12px;border:0;border-radius:9px;background:#4ade80;color:#092014;font-weight:bold;cursor:pointer}.submit{width:100%;margin-top:15px}.entry{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid #293a52}.info{flex:1;min-width:0}.info strong{font-size:14px}.info small{display:block;color:#91a2ba;margin-top:5px}.amount{font-weight:bold;white-space:nowrap;font-size:13px}.delete{background:#492432;color:#ffb5c1;padding:8px}.empty{text-align:center;color:#91a2ba;padding:22px}.note{font-size:11px;color:#91a2ba;line-height:1.6;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">LOOT<span>LEDGER</span></div>
+<div class="sub">게임 머니 수입 · 지출 관리</div>
+<div class="cards">
+<div class="card"><small>현재 잔액</small><div class="number" id="balance">0원</div></div>
+<div class="card"><small>총 수입</small><div class="number green" id="income">0원</div></div>
+<div class="card"><small>총 지출</small><div class="number red" id="expense">0원</div></div>
+</div>
+<section class="panel">
+<h3>거래 기록 추가</h3>
+<form id="form">
+<label>거래 종류</label>
+<select id="type"><option value="income">수입</option><option value="expense">지출</option></select>
+<label>금액 (원)</label>
+<input id="amount" type="number" min="1" step="1" placeholder="금액 입력" required>
+<label>분류</label>
+<select id="category"><option>게임 머니 구매</option><option>게임 머니 판매</option><option>아이템 거래</option><option>충전</option><option>기타</option></select>
+<label>날짜</label>
+<input id="date" type="date" required>
+<label>메모</label>
+<input id="memo" type="text" placeholder="거래 내용 입력">
+<button class="submit" type="submit">거래 저장하기</button>
+</form>
+</section>
+<section class="panel">
+<h3>거래 내역</h3>
+<div id="list"></div>
+<p class="note">거래 내역은 현재 브라우저에 저장됩니다. 다른 기기와 자동 동기화되지는 않습니다.</p>
+<button id="backup" style="width:100%;margin-top:10px">CSV 백업하기</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('ko-KR').format(n)+'원';
+let data=[];
+try{data=JSON.parse(localStorage.getItem('lootledger')||'[]');if(!Array.isArray(data))data=[]}catch(e){data=[]}
+$('date').value=new Date().toLocaleDateString('sv-SE');
+function safe(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+let inc=data.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+let exp=data.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+$('balance').textContent=money(inc-exp);
+$('income').textContent=money(inc);
+$('expense').textContent=money(exp);
+let sorted=[...data].sort((a,b)=>b.id-a.id);
+$('list').innerHTML=sorted.length?sorted.map(x=>'<div class="entry"><div class="info"><strong>'+safe(x.memo||x.category)+'</strong><small>'+safe(x.date)+' · '+safe(x.category)+'</small></div><div class="amount '+(x.type==='income'?'green':'red')+'">'+(x.type==='income'?'+':'-')+money(x.amount)+'</div><button class="delete" data-id="'+x.id+'">삭제</button></div>').join(''):'<div class="empty">아직 거래 내역이 없습니다.</div>';
+}
+function save(){localStorage.setItem('lootledger',JSON.stringify(data));render()}
+$('form').addEventListener('submit',e=>{
+e.preventDefault();
+let amount=Number($('amount').value);
+if(!Number.isSafeInteger(amount)||amount<=0)return;
+data.push({id:Date.now(),type:$('type').value,amount,category:$('category').value,date:$('date').value,memo:$('memo').value.trim()});
+$('amount').value='';$('memo').value='';save();
+});
+$('list').addEventListener('click',e=>{
+if(e.target.dataset.id&&confirm('이 거래를 삭제할까요?')){
+data=data.filter(x=>x.id!==Number(e.target.dataset.id));save();
+}
+});
+$('backup').addEventListener('click',()=>{
+let rows=[['날짜','종류','분류','금액','메모'],...data.map(x=>[x.date,x.type,x.category,x.amount,x.memo])];
+let csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+let a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+a.href=url;a.download='LootLedger.csv';a.click();URL.revokeObjectURL(url);
+});
+render();
+</script>
+</body>
+</html>
